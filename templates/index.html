@@ -11,9 +11,14 @@
   <body>
     {% block content %}
     <div class="container">
-        <header>
-            <h1>🤖 AI チャットボット</h1>
-            <p class="subtitle">Powered by Google ADK & Gemini</p>
+        <header style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h1>🤖 AI チャットボット</h1>
+                <p class="subtitle">Powered by Google ADK & Gemini</p>
+            </div>
+            <button id="reset-button" class="btn-secondary" style="padding: 0.5rem 1rem; border-radius: 0.5rem; background: var(--bg-hover); border: 1px solid var(--border); color: var(--text-primary); cursor: pointer;">
+                🔄 会話をリセット
+            </button>
         </header>
 
         <script src="https://cdn.tailwindcss.com"></script>
@@ -32,7 +37,25 @@
                 id="chat-form"
                 hx-post="/chat/message"
                 hx-target="#chat-history"
-                hx-swap="beforeend">
+                hx-swap="beforeend"
+                hx-on:submit="
+                    const msgInput = this.querySelector('input[name=message]');
+                    const msg = msgInput.value;
+                    if (!msg) return;
+                    
+                    const html = `
+                    <div class='message user-message'>
+                        <div class='message-content'>
+                            ${msg.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+                        </div>
+                    </div>`;
+                    
+                    document.getElementById('chat-history').insertAdjacentHTML('beforeend', html);
+                    const chatHistory = document.getElementById('chat-history');
+                    chatHistory.scrollTop = chatHistory.scrollHeight;
+                    msgInput.value = '';
+                ">
+                <input type="hidden" name="session_id" id="session-id-input">
                 <input 
                     type="text" 
                     name="message" 
@@ -46,9 +69,51 @@
     </div>
 
     <script>
+        // UUID生成関数
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        // セッションIDの初期化
+        function initSession() {
+            let sessionId = localStorage.getItem('chat_session_id');
+            if (!sessionId) {
+                sessionId = generateUUID();
+                localStorage.setItem('chat_session_id', sessionId);
+            }
+            document.getElementById('session-id-input').value = sessionId;
+            console.log('Current Session ID:', sessionId);
+        }
+
+        // 会話のリセット
+        document.getElementById('reset-button').addEventListener('click', function() {
+            if (!confirm('会話の内容をリセットして新しいセッションを開始しますか？')) return;
+
+            // 新しいセッションIDを生成
+            const newSessionId = generateUUID();
+            localStorage.setItem('chat_session_id', newSessionId);
+            document.getElementById('session-id-input').value = newSessionId;
+            console.log('New Session ID:', newSessionId);
+
+            // チャット履歴をクリア
+            const chatHistory = document.getElementById('chat-history');
+            chatHistory.innerHTML = `
+                <div class="message bot-message">
+                    <div class="message-content">
+                        会話をリセットしました。新しいセッションを開始します。
+                    </div>
+                </div>
+            `;
+        });
+
+        // 初期化実行
+        initSession();
+
         document.body.addEventListener('htmx:afterRequest', function(evt) {
             if (evt.detail.elt.id === 'chat-form') {
-                evt.detail.elt.reset();
                 const chatHistory = document.getElementById('chat-history');
                 chatHistory.scrollTop = chatHistory.scrollHeight;
             }

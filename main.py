@@ -9,7 +9,7 @@ from chatbot_app.service import ChatService
 load_dotenv()
 
 # ChatServiceの初期化
-chat_service = ChatService(app_name="chatbot_app")
+chat_service = ChatService(app_name="chatbot_app", debug=True)
 
 app = FastAPI()
 
@@ -31,19 +31,19 @@ async def index(request: Request):
     )
 
 @app.post("/chat/message")
-async def chat_message(request: Request, message: str = Form(...)):
+async def chat_message(request: Request, message: str = Form(...), session_id: str = Form("default_session")):
     """チャットメッセージを処理し、レスポンスを返す"""
     
     # 履歴に追加
     chat_history.append({"role": "user", "content": message})
     
     # ChatServiceを使用して応答を取得
-    bot_response_text = await chat_service.get_response(message)
+    bot_response_text = await chat_service.get_response(message, session_id=session_id)
 
     # 履歴に保存
     chat_history.append({"role": "bot", "content": bot_response_text})
 
     return templates.TemplateResponse(
-        "message.html",
-        {"request": request, "user_message": message, "bot_response": bot_response_text}
+        "message_bot.html",
+        {"request": request, "bot_response": bot_response_text}
     )
